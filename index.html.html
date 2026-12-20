@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Planificateur de repas</title>
+<meta name="claude:search" content="Planificateur de repas en français, fond blanc cassé et accents verts. On choisit le mois, l’année et la semaine, puis on note le menu et les ingrédients de chaque moment de repas (petit-déjeuner, collation, déjeuner, goûter, dîner), avec duplication d’un repas, d’un jour ou d’une semaine. Liste de courses avec cases à cocher. Ressemble à un meal planner.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f3ea;--card:#fcfbf6;--tx:#1d2b21;--mu:#6b7f70;--ac:#2e8b57;--ac2:#e6efe0;--bd:#dfdccd;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17191a;--card:#202423;--tx:#ece9df;--mu:#a3ada5;--ac:#4cc183;--ac2:#27342c;--bd:#343b37}}
+:root[data-theme="dark"]{--bg:#17191a;--card:#202423;--tx:#ece9df;--mu:#a3ada5;--ac:#4cc183;--ac2:#27342c;--bd:#343b37}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0 12px;color:var(--ac)}
+select,input{font:inherit;color:var(--tx)}
+select{border:1px solid var(--bd);background:var(--card);border-radius:10px;padding:8px}
+.top{display:flex;gap:8px;margin-bottom:10px}.top select{flex:1;font-weight:600}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}
+.tab{flex:0 0 auto;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:999px;padding:8px 14px;font:inherit;cursor:pointer}
+.tab.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.tabs.w .tab{padding:5px 12px;font-size:14px;border-radius:8px}
+.meal{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin:12px 0}
+.meal h2{font-size:13px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;text-transform:uppercase;letter-spacing:.04em;color:var(--ac)}
+.meal h2 span{font-size:12px;color:var(--mu);font-weight:400;text-transform:none;letter-spacing:0}
+.menu{width:100%;border:1px solid var(--bd);background:var(--ac2);border-radius:10px;padding:10px;font-weight:600;margin-bottom:6px}
+.sub{font-size:12px;color:var(--mu);margin:8px 0 2px}
+.row{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--bd)}
+.row input[type=checkbox],.chk input{width:20px;height:20px;accent-color:var(--ac);flex:0 0 auto}
+.row .n{flex:1}.row .q{color:var(--mu);font-size:14px}
+.row.done .n,.chk.done .t{text-decoration:line-through;color:var(--mu)}
+.x{border:0;background:none;color:var(--mu);font-size:20px;cursor:pointer;padding:0 6px}
+.add{display:flex;gap:6px;margin-top:8px}
+.add input{min-width:0;border:1px solid var(--bd);background:var(--bg);border-radius:10px;padding:9px}
+.add .i{flex:2}.add .a{flex:1}
+.add button{border:0;background:var(--ac);color:#fff;border-radius:10px;padding:0 14px;font:inherit;cursor:pointer}
+.cp{display:flex;gap:6px;align-items:center;margin-top:10px;font-size:13px;color:var(--mu)}
+.cp select{flex:1;padding:5px;font-size:13px}
+.cp button,.btn{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:7px 12px;font:inherit;cursor:pointer}
+.btn{margin:4px 6px 4px 0;padding:9px 14px}
+.dup{background:var(--card);border:1px dashed var(--ac);border-radius:14px;padding:12px;margin:14px 0}
+.dup h3{margin:0 0 4px;font-size:14px;color:var(--ac)}
+.dup .cp{color:var(--tx);font-size:14px}.dup .cp select{font-size:14px;padding:7px}
+.dup small{color:var(--mu)}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--bd)}
+.chk .s{font-size:13px;color:var(--mu)}
+.prog{background:var(--ac2);color:var(--ac);border-radius:10px;padding:8px 12px;margin:6px 0;font-weight:600}
+.empty{color:var(--mu);text-align:center;padding:24px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>🥗 Mes repas</h1>
+<div class="top"><select id="selM" aria-label="Mois"></select><select id="selY" aria-label="Année"></select></div>
+<div class="tabs w" id="weeks"></div>
+<div class="tabs" id="tabs"></div>
+<div id="view"></div>
+</main>
+<script>
+var DAYS=["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"];
+var MEALS=["Petit-déjeuner","Collation du matin","Déjeuner","Goûter","Dîner"];
+var MONTHS=["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
+var KEY="planificateur-repas-v1";
+var now=new Date(),mo=now.getMonth(),yr=now.getFullYear(),y0=yr-1,wk=1,cur=0,scope="w",note="";
+var data={items:{},menus:{}};
+function pad(n){return n<10?"0"+n:""+n;}
+function ym(){return yr+"-"+pad(mo+1);}
+function K(w,d,m){return ym()+"|"+w+"-"+d+"-"+m;}
+try{
+  var s=localStorage.getItem(KEY);
+  if(s){var p=JSON.parse(s);if(p&&p.items){
+    var home=now.getFullYear()+"-"+pad(now.getMonth()+1)+"|1-";
+    Object.keys(p.items).forEach(function(k){data.items[/^\d-\d$/.test(k)?home+k:k]=p.items[k];});
+    var pm=p.menus||{};Object.keys(pm).forEach(function(k){data.menus[/^\d-\d$/.test(k)?home+k:k]=pm[k];});
+  }}
+}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){}}
+function list(w,d,m){var k=K(w,d,m);return data.items[k]||(data.items[k]=[]);}
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function opts(arr,sel,skip){return arr.map(function(t,i){return i===skip?"":'<option value="'+i+'"'+(i===sel?' selected':'')+'>'+t+'</option>';}).join("");}
+function render(){
+  var m=document.getElementById("selM"),y=document.getElementById("selY");
+  m.innerHTML=opts(MONTHS,mo);
+  var yo="";for(var i=y0;i<=y0+5;i++)yo+='<option value="'+i+'"'+(i===yr?' selected':'')+'>'+i+'</option>';
+  y.innerHTML=yo;
+  var w="";for(var j=1;j<=5;j++)w+='<button class="tab'+(wk===j?' on':'')+'" data-w="'+j+'">Semaine '+j+'</button>';
+  document.getElementById("weeks").innerHTML=w;
+  var t="";
+  DAYS.forEach(function(d,i){t+='<button class="tab'+(cur===i?' on':'')+'" data-d="'+i+'">'+d+'</button>';});
+  t+='<button class="tab'+(cur===7?' on':'')+'" data-d="7">🛒 Courses</button>';
+  document.getElementById("tabs").innerHTML=t;
+  document.getElementById("view").innerHTML=(note?'<div class="prog">'+esc(note)+'</div>':'')+(cur===7?shopView():dayView());
+  note="";
+}
+function dayView(){
+  var h="";
+  MEALS.forEach(function(m,mi){
+    var L=list(wk,cur,mi);
+    h+='<section class="meal"><h2>'+m+'<span>'+L.length+' ingrédient'+(L.length>1?'s':'')+'</span></h2>';
+    h+='<input class="menu" data-menu="'+mi+'" placeholder="Menu (ex : Riz sauce graine)" value="'+esc(data.menus[K(wk,cur,mi)]||"")+'">';
+    h+='<div class="sub">Ingrédients</div>';
+    L.forEach(function(it,ii){
+      h+='<div class="row'+(it.done?' done':'')+'"><input type="checkbox" data-tick="'+mi+','+ii+'"'+(it.done?' checked':'')+' aria-label="Acheté"><span class="n">'+esc(it.n)+'</span><span class="q">'+esc(it.q)+'</span><button class="x" data-del="'+mi+','+ii+'" aria-label="Supprimer">×</button></div>';
+    });
+    h+='<div class="add"><input class="i" id="i'+mi+'" placeholder="Ingrédient" enterkeyhint="next"><input class="a" id="a'+mi+'" placeholder="Quantité" enterkeyhint="done"><button data-add="'+mi+'">Ajouter</button></div>';
+    h+='<div class="cp">Copier ce repas vers<select id="cm'+mi+'">'+opts(DAYS,0,cur)+'</select><button data-cpmeal="'+mi+'">⧉ Copier</button></div></section>';
+  });
+  var wo="";for(var j=1;j<=5;j++)if(j!==wk)wo+='<option value="'+j+'">Semaine '+j+'</option>';
+  h+='<div class="dup"><h3>Dupliquer</h3><small>Le contenu de la destination est remplacé. Les cases « acheté » sont remises à zéro.</small>';
+  h+='<div class="cp">Ce jour vers<select id="cdd">'+opts(DAYS,0,cur)+'</select><button data-cpday="1">⧉ Copier</button></div>';
+  h+='<div class="cp">Cette semaine vers<select id="cdw">'+wo+'</select><button data-cpweek="1">⧉ Copier</button></div></div>';
+  h+='<button class="btn" data-clear="day">Vider ce jour</button>';
+  return h;
+}
+function weeksOf(){return scope==="w"?[wk]:[1,2,3,4,5];}
+function eachItem(f){weeksOf().forEach(function(w){for(var d=0;d<7;d++)for(var m=0;m<5;m++)list(w,d,m).forEach(f);});}
+function shopData(){
+  var map={},order=[];
+  eachItem(function(it){
+    var k=it.n.trim().toLowerCase();
+    if(!map[k]){map[k]={n:it.n.trim(),q:[],c:0,done:0};order.push(k);}
+    map[k].c++;if(it.done)map[k].done++;
+    if(it.q.trim())map[k].q.push(it.q.trim());
+  });
+  order.sort();
+  return order.map(function(k){return Object.assign({k:k},map[k]);});
+}
+function shopView(){
+  var S=shopData();
+  var h='<div class="cp" style="margin:0 0 8px">Liste pour<select id="scope"><option value="w"'+(scope==="w"?' selected':'')+'>la semaine '+wk+'</option><option value="m"'+(scope==="m"?' selected':'')+'>tout le mois de '+MONTHS[mo].toLowerCase()+'</option></select></div>';
+  if(!S.length)return h+'<div class="empty">Aucun ingrédient pour cette période.</div>';
+  var got=S.filter(function(s){return s.done===s.c;}).length;
+  h+='<div class="prog">'+got+' / '+S.length+' ingrédients achetés</div><button class="btn" data-copy="1">Copier la liste</button><button class="btn" data-clear="checks">Tout décocher</button><div>';
+  S.forEach(function(s){
+    var done=s.done===s.c;
+    h+='<label class="chk'+(done?' done':'')+'"><input type="checkbox" data-chk="'+esc(s.k)+'"'+(done?' checked':'')+'><span><span class="t">'+esc(s.n)+'</span><br><span class="s">'+(s.q.length?esc(s.q.join(" + ")):'')+(s.c>1?(s.q.length?' · ':'')+'utilisé '+s.c+' fois':'')+'</span></span></label>';
+  });
+  return h+'</div>';
+}
+function addItem(mi){
+  var i=document.getElementById("i"+mi),a=document.getElementById("a"+mi);
+  var n=i.value.trim();if(!n)return;
+  list(wk,cur,mi).push({n:n,q:a.value.trim(),done:false});save();render();
+  var f=document.getElementById("i"+mi);if(f)f.focus();
+}
+function clone(L){return L.map(function(it){return{n:it.n,q:it.q,done:false};});}
+function copyMeal(w1,d1,m,w2,d2){
+  data.items[K(w2,d2,m)]=clone(list(w1,d1,m));
+  var mn=data.menus[K(w1,d1,m)];
+  if(mn)data.menus[K(w2,d2,m)]=mn;else delete data.menus[K(w2,d2,m)];
+}
+function setAll(k,v){eachItem(function(it){if(it.n.trim().toLowerCase()===k)it.done=v;});}
+document.addEventListener("click",function(e){
+  var b=e.target.closest("button");if(!b)return;
+  var D=b.dataset;
+  if(D.d!==undefined){cur=+D.d;render();}
+  else if(D.w!==undefined){wk=+D.w;render();}
+  else if(D.add!==undefined)addItem(+D.add);
+  else if(D.del){var p=D.del.split(",");list(wk,cur,+p[0]).splice(+p[1],1);save();render();}
+  else if(D.cpmeal!==undefined){var m=+D.cpmeal,t=+document.getElementById("cm"+m).value;copyMeal(wk,cur,m,wk,t);save();note=MEALS[m]+" copié vers "+DAYS[t]+" ✓";render();}
+  else if(D.cpday){var t2=+document.getElementById("cdd").value;for(var m2=0;m2<5;m2++)copyMeal(wk,cur,m2,wk,t2);save();note=DAYS[cur]+" copié vers "+DAYS[t2]+" ✓";render();}
+  else if(D.cpweek){var w2=+document.getElementById("cdw").value;for(var d=0;d<7;d++)for(var m3=0;m3<5;m3++)copyMeal(wk,d,m3,w2,d);save();note="Semaine "+wk+" copiée vers la semaine "+w2+" ✓";render();}
+  else if(D.clear==="day"){MEALS.forEach(function(x,mi){data.items[K(wk,cur,mi)]=[];delete data.menus[K(wk,cur,mi)];});save();render();}
+  else if(D.clear==="checks"){eachItem(function(it){it.done=false;});save();render();}
+  else if(D.copy){
+    var txt=shopData().map(function(s){return "- "+s.n+(s.q.length?" ("+s.q.join(" + ")+")":"");}).join("\n");
+    try{navigator.clipboard.writeText(txt);b.textContent="Copié ✓";}catch(x){b.textContent="Copie impossible";}
+  }
+});
+document.addEventListener("change",function(e){
+  var t=e.target;
+  if(t.id==="selM"){mo=+t.value;render();}
+  else if(t.id==="selY"){yr=+t.value;render();}
+  else if(t.id==="scope"){scope=t.value;render();}
+  else if(t.dataset.chk!==undefined){setAll(t.dataset.chk,t.checked);save();render();}
+  else if(t.dataset.tick!==undefined){var p=t.dataset.tick.split(",");list(wk,cur,+p[0])[+p[1]].done=t.checked;save();render();}
+  else if(t.dataset.menu!==undefined){data.menus[K(wk,cur,t.dataset.menu)]=t.value.trim();save();}
+});
+document.addEventListener("keydown",function(e){
+  if(e.key==="Enter"&&e.target.id){var m=e.target.id.slice(1);if(/^[0-4]$/.test(m)&&e.target.id.charAt(0)!=="c"){e.preventDefault();addItem(+m);}}
+});
+render();
+</script>
+</body>
+</html>
